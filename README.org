@@ -1,0 +1,94 @@
+#+title: tamago-underline 0.1.0
+#+language: ja
+
+* 目的
+Tamago の入力中・変換中の文字に、任意で下線を追加する独立パッケージ。
+本体のソース変更やパッチ0005を必要としない。Emacs 26.1以降用。
+GNU GPL version 2 or later（COPYING参照）。
+このディレクトリだけを別の場所・リポジトリへ移せる構成にしている。
+
+require だけでは表示・フック・Tamago の読み込みに影響しない。
+バッファごとの minor mode を明示的に有効化して使う。
+
+* 設定
+下記のReleaseパッケージを導入し、次の設定で有効化する。手動配置の場合は先にload-pathへ追加する。
+#+begin_src emacs-lisp
+(require 'tamago-underline)
+(add-hook 'egg-mode-hook #'tamago-underline-enable)
+#+end_src
+既に入力方式を有効にしているバッファでは M-x tamago-underline-mode で有効化できる。
+同じコマンドでもう一度実行すると無効化し、下線とローカルフックを除去する。
+無効化によって入力を確定したり取り消したりはしない。
+
+hook には再実行時にトグルしない tamago-underline-enable を使う。
+下線のスタイルは face tamago-underline を customize-face 等で変更できる。
+入力方式を解除しても minor mode 自体は有効のまま。対象範囲がなくなれば下線だけが消える。
+
+* 構造と依存
+- 共通の文字属性 its-start / its-end と egg-start / egg-end から対象範囲を取得する。
+- egg-pending-input、its-part、egg-bunsetsu や、本体パッチの追加 API には依存しない。
+- バッファ内の複数の入力・変換範囲をそれぞれ処理する。入力数の制限は加えない。
+- 下線は専用オーバーレイで表示し、文字属性・入力状態・キー割り当てを変更しない。
+- Org の表の色や、他のオーバーレイを置換しない。左右のフェンスは下線の対象外。
+- 本体・Org の関数への advice も付けない。
+- テキスト変更後の post-command-hook で範囲を走査する。文字変更 tick が同じなら再走査しない。
+  非同期の Lisp から属性だけを変更した場合などは tamago-underline-refresh を明示的に呼べる。
+- narrow の外の入力も一時的に widen して扱い、制限と point は保つ。
+- undo/redo、入力の破棄、バッファ削除・major mode 変更にも追従して後始末する。
+- 非常に長いバッファで入力を続ける場合の性能は追加検証の余地がある。
+  初期版は文字変更時にバッファ全体の境界属性を走査する実装。
+
+* 検証した範囲
+Emacs 31.1 / FreeBSD で検証。
+- Tamago を読み込まない単体試験7件: すべて成功。コンパイル後も成功、コンパイル警告なし。
+- SKK パッチなしの現行 FreeBSD ports 基準: 専用の互換試験3件成功。
+  0005の関数が存在しない状態で、入力→変換→読みへ戻す→確定、
+  複数の未確定入力、Org 再装飾後の下線維持を確認。
+- 改修版 Tamago: 既存回帰と下線設定の44件成功。
+- 改修版と専用 FreeWnn: 統合67件・端末操作20件成功。
+  通常段落・verbatim・code・表の端末出力で下線と確定後の解除も確認。
+- 普段の個人設定と Windows Terminal + screen 上での今回の作り直し版の確認は残る。
+
+未改修 Tamago の Org 対応・範囲外移動など、本体の不具合をこのパッケージが修正するわけではない。
+互換試験での Org の確認は下線の維持を対象にしており、旧本体で全変換操作が直るとは扱わない。
+
+* tsunagi の状況
+tsunagi 5.0.7.1 にも必要な4属性があり、パッケージの取得方法を共有できることを確認した。
+ただし、この版の本体は手元の Emacs 31 では obarrayp エラーでロードできなかった。
+調査用コピーで obarray の互換対応を仮置きしても、make-coding-system の互換問題で停止した。
+Linux や旧版 Emacs 上での実動作は未確認。対応確認済みとはまだ表記しない。
+これらの本体互換対応は、このパッケージの依存物にしていない。
+
+確認対象:
+- https://github.com/MItsutoshiNAKANO/tamago-tsunagi-draft2
+- tag: tsunagi-5_0_7_1
+- commit: 0a91e86c5cbe781dfc4b5120f72d4a7f873fcbf7
+
+* 再実行
+単体試験は、このパッケージのディレクトリから:
+#+begin_src sh
+emacs --batch -Q -l tests/tamago-underline-tests.el -f ert-run-tests-batch-and-exit
+#+end_src
+
+Tamago 本体を指定する互換試験:
+#+begin_src sh
+env TAMAGO_TEST_SOURCE=/absolute/path/to/tamago TAMAGO_EXPECT_NO_PENDING=1 emacs --batch -Q -l tests/tamago-compat-tests.el -f ert-run-tests-batch-and-exit
+#+end_src
+TAMAGO_EXPECT_NO_PENDING は0005なしを確認する場合だけ付ける。
+この試験は通信サーバー不要の無変換バックエンドを使う。
+
+* package.elでの導入
+https://github.com/realskk/tamago-underline/releases/tag/v0.1.0 から
+ tamago-underline-0.1.0.tar とSHA256SUMSを取得して照合し、M-x package-install-fileでtarを指定します。
+チェックサムは内容一致の確認で、独立した署名ではありません。
+package.elから導入すれば手動のload-path設定は不要です。
+コードをSVN共有の.elispへ置かず、各端末のpackage.el管理下へ配置できます。
+requireだけでは下線を有効にしません。上記egg-mode-hookで明示的に有効化します。
+本体配布版: https://github.com/realskk/tamago-yaki （必須依存ではありません）。
+MELPA/GNU ELPAへの登録は未実施です。
+
+* ソースからの配布物作成
+#+begin_src sh
+python3 packaging/build-package.py --output /path/to/new-output-directory
+#+end_src
+実行前後で稼働中Emacsの状態は変更しません。tarには.elc・テスト・個人設定を含めません。
