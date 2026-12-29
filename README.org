@@ -1,4 +1,4 @@
-#+title: tamago-underline 0.1.0
+#+title: tamago-underline 0.1.1
 #+language: ja
 
 * 目的
@@ -31,14 +31,21 @@ hook には再実行時にトグルしない tamago-underline-enable を使う�
 - 下線は専用オーバーレイで表示し、文字属性・入力状態・キー割り当てを変更しない。
 - Org の表の色や、他のオーバーレイを置換しない。左右のフェンスは下線の対象外。
 - 本体・Org の関数への advice も付けない。
-- テキスト変更後の post-command-hook で範囲を走査する。文字変更 tick が同じなら再走査しない。
-  非同期の Lisp から属性だけを変更した場合などは tamago-underline-refresh を明示的に呼べる。
+- 有効化時にバッファ全体の境界を調べ、各属性の開始位置をマーカーで保持する。
+  変更範囲を after-change-functions で記録し、post-command-hook で変更部分と
+  その両隣を再走査する。複数の未確定入力は保持した境界から組み直す。
+  変更フックを抑止して属性を編集した場合は M-x tamago-underline-refresh
+  または (tamago-underline-refresh t) で全体を再確認できる。
 - narrow の外の入力も一時的に widen して扱い、制限と point は保つ。
 - undo/redo、入力の破棄、バッファ削除・major mode 変更にも追従して後始末する。
-- 非常に長いバッファで入力を続ける場合の性能は追加検証の余地がある。
-  初期版は文字変更時にバッファ全体の境界属性を走査する実装。
 
-* 検証した範囲
+* 0.1.1 の変更
+0.1.0 は文字を入力するたびに全体を探索し、長く装飾の多いバッファで
+入力が遅くなった。0.1.1 では離れた位置を編集しても未変更の中間部分は
+走査しない。初回と強制更新には引き続き全体の探索が必要。
+Emacs 31.1 で単体試験11件、未改修版と tamago-yaki 0.1.1 の互換試験各3件を確認。
+
+* 0.1.0 で検証した範囲
 Emacs 31.1 / FreeBSD で検証。
 - Tamago を読み込まない単体試験7件: すべて成功。コンパイル後も成功、コンパイル警告なし。
 - SKK パッチなしの現行 FreeBSD ports 基準: 専用の互換試験3件成功。
@@ -78,8 +85,8 @@ TAMAGO_EXPECT_NO_PENDING は0005なしを確認する場合だけ付ける。
 この試験は通信サーバー不要の無変換バックエンドを使う。
 
 * package.elでの導入
-https://github.com/realskk/tamago-underline/releases/tag/v0.1.0 から
- tamago-underline-0.1.0.tar とSHA256SUMSを取得して照合し、M-x package-install-fileでtarを指定します。
+https://github.com/realskk/tamago-underline/releases から対象版の
+ tamago-underline-VERSION.tar とSHA256SUMSを取得して照合し、M-x package-install-fileでtarを指定します。
 チェックサムは内容一致の確認で、独立した署名ではありません。
 package.elから導入すれば手動のload-path設定は不要です。
 コードをSVN共有の.elispへ置かず、各端末のpackage.el管理下へ配置できます。
